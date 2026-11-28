@@ -2,92 +2,89 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#171914">
-  <title>Медный котёл — симулятор таверны</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#26221d">
+  <title>Медный котёл — таверна</title>
   <link rel="stylesheet" href="game.css">
+  <script src="hall.js" defer></script>
+  <script src="hall-art.js" defer></script>
   <script src="game.js" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
+  <section class="orientation-screen" aria-label="Горизонтальный режим">
+    <span class="orientation-mark" data-icon="rotate" aria-hidden="true"></span>
+    <h1>Поверните экран</h1>
+    <p>Таверна открывается в горизонтальном режиме.</p>
+  </section>
+
+  <div class="game-shell">
+    <header class="topbar">
       <div class="brand">
-        <div class="brand-mark" data-icon="brand" aria-hidden="true"></div>
-        <div><strong>Медный котёл</strong><span>Придорожная таверна</span></div>
+        <span class="brand-mark" data-icon="kettle" aria-hidden="true"></span>
+        <strong>Медный котёл</strong>
       </div>
-      <div class="ledger" aria-label="Показатели таверны">
-        <div class="metric"><span class="metric-icon" data-icon="sun" aria-hidden="true"></span><div><small id="day">День 1</small><b id="time">09:00</b></div></div>
-        <div class="metric"><span class="metric-icon" data-icon="coin" aria-hidden="true"></span><div><small>Казна</small><b id="gold">12</b></div></div>
-        <div class="metric"><span class="metric-icon" data-icon="star" aria-hidden="true"></span><div><small>Репутация</small><b id="reputation">0</b></div></div>
+      <div class="shift-clock">
+        <span class="clock-face" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M16 6v2m0 16v2M6 16h2m16 0h2" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"/>
+            <path id="clock-hour" d="M16 16V10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            <path id="clock-minute" d="M16 16V8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
+            <circle cx="16" cy="16" r="1.3" fill="currentColor"/>
+          </svg>
+        </span>
+        <div><span id="day">День 1</span><time id="time">09:00</time></div>
+        <div class="day-progress" id="day-progress" aria-hidden="true"><span></span></div>
       </div>
-      <div class="header-actions">
-        <button id="sound" class="icon-button" type="button" aria-label="Включить звук" title="Включить звук"></button>
-        <button class="icon-button" type="button" data-action="help" data-icon="help" aria-label="Как играть" title="Как играть"></button>
-        <button id="pause" class="quiet-button pause-button" type="button" data-action="pause" title="Пауза (пробел)"><span data-icon="pause"></span><span>Пауза</span></button>
-      </div>
-    </div>
-  </header>
+      <button class="pause-button" id="pause" type="button" data-action="pause" aria-label="Пауза" title="Пауза" disabled>
+        <span data-icon="pause" aria-hidden="true"></span><span class="pause-label">Пауза</span>
+      </button>
+    </header>
 
-  <main class="workspace">
-    <div class="heading-row">
-      <div class="hall-heading">
-        <h1>Общий зал</h1>
-        <span id="hall-status" class="hall-status">Открыто</span>
-      </div>
-      <button class="quiet-button management-button" type="button" data-action="upgrades"><span data-icon="hammer" aria-hidden="true"></span>Улучшения</button>
-    </div>
-
-    <div class="game-layout">
-      <div class="game-main">
-        <section class="scene" aria-label="Столы в общем зале">
-          <div class="scene-art" role="img" aria-label="Каменный зал таверны с деревянными столами и очагом"></div>
-          <div class="scene-shade" aria-hidden="true"></div>
-          <div class="scene-labels">
-            <span id="stage-label"><span data-icon="door" aria-hidden="true"></span> Стойка и зал</span>
-            <span id="seat-count">Занято 1 из 3</span>
+    <main class="play-area">
+      <section class="room" aria-label="Общий зал таверны">
+        <canvas id="room-art" width="1100" height="560" aria-label="Вход, три стола и стойка таверны. Гости проходят к столам, Анна носит заказы."></canvas>
+        <div class="room-top">
+          <span class="room-tag" id="room-state">До открытия</span>
+        </div>
+        <div id="table-buttons" class="table-buttons" aria-label="Столы"></div>
+        <p id="table-status" class="table-status" aria-live="polite" hidden></p>
+        <div class="room-cover" id="room-cover">
+          <div class="cover-card" id="cover-card">
+            <h1>Общий зал</h1>
+            <button type="button" class="primary-button" data-action="start">Начать смену</button>
           </div>
-          <div id="tables" class="table-layer"></div>
-          <div id="scene-note" class="scene-note" aria-live="polite"></div>
-          <div id="paused-overlay" class="paused-overlay" hidden>
-            <div><h2>Таверна на паузе</h2><button class="main-button" type="button" data-action="pause">Продолжить</button></div>
-          </div>
-        </section>
+        </div>
+      </section>
 
-        <section class="menu-panel" aria-labelledby="menu-title">
-          <div class="menu-header">
-            <h2 id="menu-title">Приготовление</h2>
-            <span id="menu-hint">Выберите заказ и приготовьте блюдо</span>
-          </div>
-          <div id="recipes" class="recipes"></div>
-        </section>
-      </div>
-
-      <aside class="sidebar" aria-label="Заказы и развитие таверны">
-        <section class="orders-panel" aria-labelledby="orders-title">
-          <div class="panel-heading">
-            <div><h2 id="orders-title">Заказы</h2><span class="count" id="order-count">1</span></div>
-            <span data-icon="book" aria-hidden="true"></span>
-          </div>
-          <div id="orders" class="orders"></div>
-          <div id="goal" class="goal"></div>
-        </section>
-
-        <section class="journal" aria-labelledby="journal-title">
-          <div class="journal-heading"><h2 id="journal-title">Журнал смены</h2><span id="served"></span></div>
-          <ul id="events" class="events" aria-live="polite" aria-relevant="additions"></ul>
-        </section>
+      <aside class="order-rail" aria-labelledby="order-heading">
+        <header class="order-header">
+          <span data-icon="slip" aria-hidden="true"></span>
+          <h2 id="order-heading">Листки заказов</h2>
+          <output id="order-count" aria-label="Заказов получено">0</output>
+        </header>
+        <div class="order-list" id="orders" aria-live="polite">
+          <p class="no-orders">Анна принесёт сюда заказы гостей.</p>
+        </div>
       </aside>
-    </div>
-  </main>
+    </main>
 
-  <dialog id="modal" aria-labelledby="modal-title">
-    <div class="modal-shell">
-      <div class="modal-header">
-        <h2 id="modal-title"></h2>
-        <button class="icon-button" type="button" data-action="close" data-icon="close" aria-label="Закрыть"></button>
-      </div>
-      <div id="modal-content"></div>
-    </div>
+    <nav class="stations" aria-label="Станции таверны">
+      <button type="button" class="station current" aria-current="page" data-action="hall">
+        <span data-icon="hall" aria-hidden="true"></span><span>Зал</span>
+      </button>
+      <button type="button" class="station" disabled>
+        <span data-icon="pot" aria-hidden="true"></span><span>Кухня</span><small>Скоро</small>
+      </button>
+      <button type="button" class="station" disabled>
+        <span data-icon="mug" aria-hidden="true"></span><span>Бар</span><small>Скоро</small>
+      </button>
+    </nav>
+  </div>
+
+  <dialog id="order-dialog" class="order-dialog" aria-labelledby="detail-title">
+    <button type="button" class="detail-close" data-action="close" data-icon="close" aria-label="Закрыть листок"></button>
+    <div id="order-detail"></div>
   </dialog>
 </body>
 </html>
