@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171914">
+  <title>Медный котёл — симулятор таверны</title>
+  <link rel="stylesheet" href="game.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" data-icon="brand" aria-hidden="true"></div>
+        <div><strong>Медный котёл</strong><span>Придорожная таверна</span></div>
+      </div>
+      <div class="ledger" aria-label="Показатели таверны">
+        <div class="metric"><span class="metric-icon" data-icon="sun" aria-hidden="true"></span><div><small id="day">День 1</small><b id="time">09:00</b></div></div>
+        <div class="metric"><span class="metric-icon" data-icon="coin" aria-hidden="true"></span><div><small>Казна</small><b id="gold">12</b></div></div>
+        <div class="metric"><span class="metric-icon" data-icon="star" aria-hidden="true"></span><div><small>Репутация</small><b id="reputation">0</b></div></div>
+      </div>
+      <div class="header-actions">
+        <button id="sound" class="icon-button" type="button" aria-label="Включить звук" title="Включить звук"></button>
+        <button class="icon-button" type="button" data-action="help" data-icon="help" aria-label="Как играть" title="Как играть"></button>
+        <button id="pause" class="quiet-button pause-button" type="button" data-action="pause" title="Пауза (пробел)"><span data-icon="pause"></span><span>Пауза</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="heading-row">
+      <div class="hall-heading">
+        <h1>Общий зал</h1>
+        <span id="hall-status" class="hall-status">Открыто</span>
+      </div>
+      <button class="quiet-button management-button" type="button" data-action="upgrades"><span data-icon="hammer" aria-hidden="true"></span>Улучшения</button>
+    </div>
+
+    <div class="game-layout">
+      <div class="game-main">
+        <section class="scene" aria-label="Столы в общем зале">
+          <div class="scene-art" role="img" aria-label="Каменный зал таверны с деревянными столами и очагом"></div>
+          <div class="scene-shade" aria-hidden="true"></div>
+          <div class="scene-labels">
+            <span id="stage-label"><span data-icon="door" aria-hidden="true"></span> Стойка и зал</span>
+            <span id="seat-count">Занято 1 из 3</span>
+          </div>
+          <div id="tables" class="table-layer"></div>
+          <div id="scene-note" class="scene-note" aria-live="polite"></div>
+          <div id="paused-overlay" class="paused-overlay" hidden>
+            <div><h2>Таверна на паузе</h2><button class="main-button" type="button" data-action="pause">Продолжить</button></div>
+          </div>
+        </section>
+
+        <section class="menu-panel" aria-labelledby="menu-title">
+          <div class="menu-header">
+            <h2 id="menu-title">Приготовление</h2>
+            <span id="menu-hint">Выберите заказ и приготовьте блюдо</span>
+          </div>
+          <div id="recipes" class="recipes"></div>
+        </section>
+      </div>
+
+      <aside class="sidebar" aria-label="Заказы и развитие таверны">
+        <section class="orders-panel" aria-labelledby="orders-title">
+          <div class="panel-heading">
+            <div><h2 id="orders-title">Заказы</h2><span class="count" id="order-count">1</span></div>
+            <span data-icon="book" aria-hidden="true"></span>
+          </div>
+          <div id="orders" class="orders"></div>
+          <div id="goal" class="goal"></div>
+        </section>
+
+        <section class="journal" aria-labelledby="journal-title">
+          <div class="journal-heading"><h2 id="journal-title">Журнал смены</h2><span id="served"></span></div>
+          <ul id="events" class="events" aria-live="polite" aria-relevant="additions"></ul>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="modal" aria-labelledby="modal-title">
+    <div class="modal-shell">
+      <div class="modal-header">
+        <h2 id="modal-title"></h2>
+        <button class="icon-button" type="button" data-action="close" data-icon="close" aria-label="Закрыть"></button>
+      </div>
+      <div id="modal-content"></div>
+    </div>
+  </dialog>
+</body>
+</html>
