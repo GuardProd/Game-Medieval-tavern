@@ -16,7 +16,7 @@ const SAVE_KEY = 'copper-kettle-hall-v2';
 const poseText = {
   entering: 'идёт к столу', sitting: 'садится', waiting: 'ждёт Анну',
   ordering: 'диктует заказ', expecting: 'заказ у Анны', ordered: 'листок на стойке',
-  standing: 'собирается уходить', leaving: 'уходит'
+  drinking: 'отдыхает с напитком', standing: 'собирается уходить', leaving: 'уходит'
 };
 const byId = id => document.getElementById(id);
 const portrait = matchMedia('(orientation: portrait)');
@@ -28,6 +28,7 @@ const orders = byId('orders');
 const pauseButton = byId('pause');
 let state = load();
 let paused = false;
+let station = 'hall';
 let selectedTable = null;
 let lastFrame = performance.now();
 let lastSave = lastFrame;
@@ -42,7 +43,8 @@ function icon(name) {
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (saved?.version === 2 && Number.isInteger(saved.day) && saved.waiter?.actor &&
+    if (saved?.version === 2 && Number.isInteger(saved.day)) return Hall.fresh(saved.day);
+    if (saved?.version === 3 && Number.isInteger(saved.day) && saved.waiter?.actor &&
       Array.isArray(saved.visitors) && Array.isArray(saved.orders)) return saved;
   } catch {
     // The hall remains playable when browser storage is unavailable.
@@ -75,7 +77,7 @@ function updateClock() {
 }
 
 function updateTickets() {
-  const key = `${state.day}/${state.orders.length}`;
+  const key = [state.day, selectedTable, ...state.orders.map(order => order.table + ':' + order.time)].join('/');
   if (key === orderListState) return;
   orderListState = key;
   byId('order-count').textContent = state.orders.length;
@@ -83,11 +85,10 @@ function updateTickets() {
     orders.innerHTML = '<p class="no-orders">Анна принесёт сюда заказы гостей.</p>';
     return;
   }
-  orders.querySelector('.no-orders')?.remove();
+  orders.replaceChildren();
   for (const order of state.orders) {
-    if (orders.querySelector(`[data-table="${order.table}"]`)) continue;
     orders.insertAdjacentHTML('beforeend', `<div class="ticket-wrap">
-      <button class="ticket" type="button" data-action="ticket" data-table="${order.table}"
+      <button class="ticket" aria-pressed="${selectedTable === order.table}" type="button" data-action="ticket" data-table="${order.table}"
         aria-label="Открыть заказ со стола ${order.table + 1}">
         <span class="ticket-meta"><span>Стол ${order.table + 1}</span><span>${Hall.formatTime(order.time)}</span></span>
         ${items(order)}
@@ -126,7 +127,7 @@ function updateCover() {
   if (coverView === 'paused') {
     card.innerHTML = '<h2>Пауза</h2><button type="button" class="primary-button" data-action="pause">Продолжить</button>';
   } else if (coverView === 'closed') {
-    card.innerHTML = `<h2>День ${state.day} окончен</h2><p>Гостей пришло ${state.visitors.length} · листков получено ${state.orders.length}</p>
+    card.innerHTML = `<h2>День ${state.day} окончен</h2><p>Гостей пришло ${state.arrivals} · обслужено ${state.served}</p>
       <button type="button" class="primary-button" data-action="next">Начать день ${state.day + 1}</button>`;
   }
   if (controlledFocus || (!wasVisible && coverView === 'paused')) {
@@ -151,11 +152,13 @@ function render() {
   updateTickets();
   updateTables();
   updateCover();
+  Bar.refresh();
 }
 
 function togglePause() {
   if (state.phase !== 'open' && state.phase !== 'closing') return;
   paused = !paused;
+  Bar.stop();
   lastFrame = performance.now();
   render();
   save();
@@ -173,7 +176,7 @@ function showTicket(index) {
 
 function startShift(nextDay) {
   if (nextDay && state.phase !== 'closed') return;
-  if (nextDay) state = Hall.fresh(state.day + 1);
+  if (nextDay) { state = Hall.fresh(state.day + 1); switchStation('hall'); }
   Hall.open(state);
   selectedTable = null;
   paused = false;
@@ -190,6 +193,21 @@ byId('table-buttons').innerHTML = Hall.tables.map((table, index) =>
     style="left:${table.x / Hall.width * 100}%;top:${(table.y - table.width * .39) / Hall.height * 100}%">${index + 1}</button>`
 ).join('');
 
+function switchStation(name) {
+  Bar.stop();
+  station = name;
+  byId('bar-view').hidden = name !== 'bar';
+  byId('table-buttons').hidden = name === 'bar';
+  byId('table-status').hidden = true;
+  for (const button of document.querySelectorAll('.station[data-action]')) {
+    const active = button.dataset.action === name;
+    button.classList.toggle('current', active);
+    if (active) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+  Bar.refresh();
+}
+
 document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || button.disabled || portrait.matches) return;
@@ -198,13 +216,21 @@ document.addEventListener('click', event => {
     case 'start': startShift(false); break;
     case 'next': startShift(true); break;
     case 'pause': togglePause(); break;
-    case 'ticket': showTicket(index); break;
+    case 'ticket':
+      if (station === 'bar') { selectedTable = index; render(); }
+      else showTicket(index);
+      break;
+    case 'bar': switchStation('bar'); break;
+    case 'tap': Bar.tap(Number(button.dataset.tap)); break;
+    case 'empty': Bar.empty(); break;
+    case 'deliver': Bar.deliver(); break;
     case 'close': dialog.close(); break;
     case 'table':
       selectedTable = selectedTable === index ? null : index;
       updateTables();
       break;
     case 'hall':
+      switchStation('hall');
       selectedTable = null;
       updateTables();
       break;
@@ -226,6 +252,8 @@ function frame(now) {
       const orderCount = state.orders.length;
       const visitors = state.visitors.map(guest => guest.pose).join();
       Hall.step(state, delta);
+      Bar.step(delta);
+      if (before !== state.phase && state.phase === 'closing') switchStation('hall');
       sceneTime += delta;
       if (before !== state.phase || orderCount !== state.orders.length) {
         render();
@@ -235,7 +263,7 @@ function frame(now) {
         if (visitors !== state.visitors.map(guest => guest.pose).join()) updateTables();
       }
     }
-    HallArt.draw(room, state, sceneTime, selectedTable);
+    if (station === 'hall') HallArt.draw(room, state, sceneTime);
     if (now - lastSave >= 2000 && (state.phase === 'open' || state.phase === 'closing') && !paused) {
       save();
       lastSave = now;
@@ -246,12 +274,13 @@ function frame(now) {
 
 portrait.addEventListener('change', () => {
   lastFrame = performance.now();
+  if (portrait.matches) Bar.stop();
   if (portrait.matches && dialog.open) dialog.close();
   save();
 });
 document.addEventListener('visibilitychange', () => {
   lastFrame = performance.now();
-  if (document.hidden) save();
+  if (document.hidden) { Bar.stop(); save(); }
 });
 window.addEventListener('pagehide', save);
 

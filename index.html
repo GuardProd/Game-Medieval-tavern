@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="game.css">
   <script src="hall.js" defer></script>
   <script src="hall-art.js" defer></script>
+  <script src="bar.js" defer></script>
   <script src="game.js" defer></script>
 </head>
 <body>
@@ -49,6 +50,14 @@
         </div>
         <div id="table-buttons" class="table-buttons" aria-label="Столы"></div>
         <p id="table-status" class="table-status" aria-live="polite" hidden></p>
+        <section id="bar-view" class="bar-view" aria-label="Бар" hidden>
+          <div id="taps"></div>
+          <div id="pour-scene" aria-hidden="true"><span class="stream"></span><span class="glass"><i></i></span></div>
+          <div class="bar-controls"><span id="bar-hint" role="status"></span>
+            <button data-action="empty" type="button">Опорожнить</button>
+            <button data-action="deliver" type="button">Подать</button>
+          </div>
+        </section>
         <div class="room-cover" id="room-cover">
           <div class="cover-card" id="cover-card">
             <h1>Общий зал</h1>
@@ -76,8 +85,7 @@
       <button type="button" class="station" disabled>
         <span data-icon="pot" aria-hidden="true"></span><span>Кухня</span><small>Скоро</small>
       </button>
-      <button type="button" class="station" disabled>
-        <span data-icon="mug" aria-hidden="true"></span><span>Бар</span><small>Скоро</small>
+      <button type="button" class="station" data-action="bar"><span data-icon="mug" aria-hidden="true"></span><span>Бар</span>
       </button>
     </nav>
   </div>

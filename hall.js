@@ -5,33 +5,28 @@ const Hall = (() => {
   const height = 560;
   const opening = 9 * 60;
   const closing = 19 * 60;
-  const shiftSeconds = 45;
-  const arrivalsAt = [1.2, 10, 19];
-  const door = [169, 264];
-  const handoff = [887, 386];
-  const counter = { x: 944, y: 357, width: 267 };
-  const host = { x: 893, y: 268, facing: -1 };
+  const shiftSeconds = 600;
+  const door = [413, 555];
+  const handoff = [387, 330];
+  const host = { x: 295, y: 257, facing: 1 };
   const tables = [
-    { x: 402, y: 307, width: 156, seat: [313, 304], service: [485, 316],
-      entrance: [[169, 293], [233, 328], [282, 327]],
-      aisle: [[804, 334], [553, 342]] },
-    { x: 284, y: 465, width: 155, seat: [194, 462], service: [371, 456],
-      entrance: [[166, 308], [153, 400], [176, 456]],
-      aisle: [[811, 404], [799, 517], [416, 519]] },
-    { x: 658, y: 437, width: 174, seat: [560, 437], service: [751, 430],
-      entrance: [[168, 300], [252, 346], [512, 351], [537, 407]],
-      aisle: [[815, 389]] }
+    { x: 556, y: 321, width: 165, seat: [451, 313], service: [676, 322],
+      entrance: [[444, 476], [488, 376]], aisle: [[491, 375], [674, 366]] },
+    { x: 892, y: 331, width: 160, seat: [777, 304], service: [794, 364],
+      entrance: [[444, 476], [497, 371], [722, 361]], aisle: [[488, 375], [725, 367]] },
+    { x: 778, y: 465, width: 170, seat: [635, 454], service: [691, 392],
+      entrance: [[444, 476], [566, 485]], aisle: [[488, 375], [645, 372]] }
   ];
 
   const guests = [
     { name: 'Мартин', clothing: '#9a5737', shade: '#713923', hair: '#502f29', skin: '#e6ae81', accent: '#c48e4f', type: 'merchant',
-      items: [{ text: 'Кружка эля', quantity: 1 }, { text: 'Хлеб и сыр', quantity: 1 }] },
+      items: [{ text: "Кружка эля", quantity: 1 }] },
     { name: 'Агата', clothing: '#835768', shade: '#5d3749', hair: '#654334', skin: '#d99c73', accent: '#e2c19b', type: 'weaver',
-      items: [{ text: 'Кубок вина', quantity: 1 }] },
+      items: [{ text: "Кубок вина", quantity: 1 }] },
     { name: 'Томас', clothing: '#64727d', shade: '#414d5d', hair: '#3f3532', skin: '#cd926f', accent: '#a17b4d', type: 'traveler',
-      items: [{ text: 'Похлёбка', quantity: 1 }, { text: 'Кружка эля', quantity: 2 }] },
+      items: [{ text: "Кружка пива", quantity: 1 }] },
     { name: 'Берта', clothing: '#a46a44', shade: '#71452f', hair: '#643d27', skin: '#e4b08c', accent: '#896d59', type: 'weaver',
-      items: [{ text: 'Хлеб и сыр', quantity: 2 }] }
+      items: [{ text: "Кружка эля", quantity: 1 }] }
   ];
 
   const staff = {
@@ -45,7 +40,7 @@ const Hall = (() => {
 
   function fresh(day = 1) {
     return {
-      version: 2, day, phase: 'ready', elapsed: 0, departuresStarted: false,
+      version: 3, day, phase: 'ready', elapsed: 0, arrivals: 0, served: 0, nextArrival: 1.2,
       visitors: [], orders: [],
       waiter: { pose: 'idle', table: null, timer: 0, actor: actor(handoff, -1) }
     };
@@ -57,7 +52,7 @@ const Hall = (() => {
 
   function minutes(state) {
     const ratio = Math.min(1, state.elapsed / shiftSeconds);
-    return opening + Math.floor(ratio * (closing - opening) / 5) * 5;
+    return opening + Math.floor(ratio * (closing - opening));
   }
 
   function formatTime(total) {
@@ -90,12 +85,15 @@ const Hall = (() => {
   }
 
   function addVisitor(state) {
-    const index = state.visitors.length;
-    const profile = (index + state.day - 1) % guests.length;
+    const vacant = state.visitors.findIndex(visitor => visitor.pose === 'gone');
+    const index = vacant < 0 ? state.visitors.length : vacant;
+    const profile = (state.arrivals + state.day - 1) % guests.length;
     const table = tables[index];
     const body = actor(door);
     body.path = [...table.entrance, table.seat];
-    state.visitors.push({ table: index, profile, pose: 'entering', timer: 0, actor: body });
+    state.visitors[index] = { table: index, profile, pose: 'entering', timer: 0, actor: body };
+    state.arrivals++;
+    state.nextArrival = state.elapsed + 23;
   }
 
   function updateVisitor(visitor, delta) {
@@ -106,6 +104,9 @@ const Hall = (() => {
     } else if (visitor.pose === 'sitting') {
       visitor.timer = Math.max(0, visitor.timer - delta);
       if (visitor.timer === 0) visitor.pose = 'waiting';
+    } else if (visitor.pose === 'drinking') {
+      visitor.timer -= delta;
+      if (visitor.timer <= 0) { visitor.pose = 'standing'; visitor.timer = .48; }
     } else if (visitor.pose === 'standing') {
       visitor.timer -= delta;
       if (visitor.timer <= 0) {
@@ -164,21 +165,32 @@ const Hall = (() => {
     if (state.phase !== 'open' && state.phase !== 'closing') return;
     if (state.phase === 'open') {
       state.elapsed = Math.min(shiftSeconds, state.elapsed + delta);
-      if (state.elapsed >= arrivalsAt[state.visitors.length]) addVisitor(state);
+      const vacant = state.visitors.length < tables.length || state.visitors.some(visitor => visitor.pose === 'gone');
+      if (vacant && state.elapsed >= state.nextArrival && state.elapsed < shiftSeconds - 18) addVisitor(state);
       if (state.elapsed === shiftSeconds) state.phase = 'closing';
     }
     for (const visitor of state.visitors) updateVisitor(visitor, delta);
     updateWaiter(state, delta);
     if (state.phase !== 'closing') return;
-    if (!state.departuresStarted && state.visitors.every(visitor => visitor.pose === 'ordered')) {
-      state.departuresStarted = true;
-      state.visitors.forEach((visitor, index) => {
+    for (const visitor of state.visitors) {
+      if (visitor.pose === 'ordered') {
         visitor.pose = 'standing';
-        visitor.timer = .48 + index * .6;
-      });
+        visitor.timer = .48;
+      }
     }
-    if (state.departuresStarted && state.visitors.every(visitor => visitor.pose === 'gone')) state.phase = 'closed';
+    if (state.visitors.every(visitor => visitor.pose === 'gone')) state.phase = 'closed';
   }
 
-  return { width, height, shiftSeconds, handoff, counter, host, tables, guests, staff, fresh, open, step, minutes, formatTime };
+  function serve(state, table, drink) {
+    const index = state.orders.findIndex(order => order.table === table);
+    if (state.phase !== 'open' || index < 0 || guests[state.orders[index].profile].items[0].text !== drink) return false;
+    state.orders.splice(index, 1);
+    const visitor = state.visitors[table];
+    visitor.pose = 'drinking';
+    visitor.timer = 9;
+    state.served++;
+    return true;
+  }
+
+  return { width, height, shiftSeconds, handoff, host, tables, guests, staff, fresh, open, step, serve, minutes, formatTime };
 })();
